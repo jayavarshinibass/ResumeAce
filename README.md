@@ -8,6 +8,7 @@ Built with **React 19 + TypeScript + Vite**, PDFs with **pdf-lib**, Android app 
 
 | Feature | Enna pannum |
 |---|---|
+| Import old resume | Unga pazhaya resume PDF or Word (.docx) upload pannaa, sections-ah auto-detect panni editor-la fill pannum. Device-laye nadakkum, file upload aagaadhu. Import aana apram ovvoru section-um check pannunga (scanned PDF-la text illa, adhu work aagaadhu) |
 | Resume editor | Personal details, summary, experience, projects, skills, education, certifications, achievements. Add, delete, reorder pannalam |
 | Live A4 preview | Type pannumbodhe resume eppadi irukkunu paakkalam, page count-oda |
 | ATS score (0–100) | 6 categories: job keyword match, impact, sections, contact, length, language. Ovvonnukkum specific tips |
@@ -28,8 +29,10 @@ src/lib/ats.ts      ← ATS scoring engine + keyword extraction (pure, unit test
 src/lib/pdf.ts      ← PDF builder (3 templates) + plain-text export
 src/lib/sample.ts   ← example resume & job description
 src/lib/files.ts    ← save/download + autosave
+src/lib/extract.ts  ← text from PDF (pdf.js) / Word .docx
+src/lib/parseResume.ts ← text → resume sections (pure, unit tested)
 src/components/     ← Editor, AtsPanel, DesignPanel, Preview
-tests/ats.test.ts   ← unit tests
+tests/*.test.ts     ← unit tests
 android/            ← Android project (Capacitor)
 ```
 
@@ -40,7 +43,7 @@ Node.js **20 or 22 LTS** venum.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 6 unit tests
+npm test           # 11 unit tests
 npm run build      # production build -> dist/
 ```
 
@@ -70,7 +73,8 @@ Publish panradhukku munnadi `capacitor.config.ts`-la `appId`-ah unga own id-ah m
 - [ ] Cover letter generator from the same data
 - [ ] DOCX export
 - [ ] Multiple resume versions (one per job)
-- [ ] Import from LinkedIn PDF / old resume PDF
+- [x] Import from old resume PDF / Word (.docx)
+- [ ] Import from LinkedIn PDF export (layout-specific tuning)
 - [ ] More templates, Tamil UI
 - [ ] Login + cloud sync (Firebase / Supabase)
 

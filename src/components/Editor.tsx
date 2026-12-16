@@ -53,12 +53,20 @@ function Strength({ r }: { r: Resume }) {
   )
 }
 
-export default function Editor({ r, update }: { r: Resume; update: Update }) {
+export default function Editor({ r, update, onImport }: { r: Resume; update: Update; onImport: () => void }) {
   const b = r.basics
   const setB = (k: keyof Resume['basics']) => (v: string) => update((d) => void (d.basics[k] = v))
 
   return (
     <div className="editor">
+      <button className="import-card" onClick={onImport}>
+        <span className="sec-icon"><Icon name="upload" /></span>
+        <span className="import-text">
+          <b>Already have a resume?</b>
+          <small>Import your PDF or Word (.docx) file to edit it and check its ATS score</small>
+        </span>
+        <Icon name="chevron" className="i import-chev" />
+      </button>
       <Strength r={r} />
       <Section title="Personal details" icon="user" hint="Name, contact and links" open>
         <div className="grid">

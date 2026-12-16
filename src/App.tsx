@@ -9,6 +9,8 @@ import Preview from './components/Preview'
 import { Icon, Logo, type IconName } from './components/icons'
 import { CountUp, HoldButton } from './components/motion'
 import { scoreResume } from './lib/ats'
+import { extractText, ImportError } from './lib/extract'
+import { parseResumeText } from './lib/parseResume'
 import { loadState, safeName, saveFile, saveState } from './lib/files'
 import { buildPdf, plainText } from './lib/pdf'
 import { emptyResume, SAMPLE_JD, sampleResume } from './lib/sample'
@@ -31,6 +33,8 @@ export default function App() {
   const [intro, setIntro] = useState(true)
   const [menu, setMenu] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const resumeRef = useRef<HTMLInputElement>(null)
+  const [undo, setUndo] = useState<Resume | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const r = state.resume
 
@@ -141,10 +145,34 @@ export default function App() {
     })
   }
 
+  /** Read an existing PDF / Word resume and fill the editor with it. */
+  const importResume = (file: File) =>
+    run('Reading resume…', async () => {
+      let text: string
+      try {
+        text = await extractText(file)
+      } catch (e) {
+        throw e instanceof ImportError ? e : new Error('Could not read that file. Try a PDF or .docx export of your resume.')
+      }
+      const { resume, found } = parseResumeText(text)
+      // keep the user's chosen design; take the section order from their file
+      resume.settings = { ...r.settings, order: resume.settings.order }
+      setUndo(r)
+      setState((s) => ({ ...s, resume }))
+      setTab('edit')
+      setToast(
+        found.length
+          ? `Imported ${found.length} sections. Check each one, then open ATS check.`
+          : 'Only contact details found. Please fill in the other sections.',
+      )
+    })
+
   const menuItems: [IconName, string, () => void][] = [
+    ['upload', 'Import resume (PDF / Word)', () => resumeRef.current?.click()],
+    ...(undo ? [['undo', 'Undo import', () => { setState((s) => ({ ...s, resume: undo })); setUndo(null); setToast('Import undone') }] as [IconName, string, () => void]] : []),
     ['copy', 'Copy as plain text', copyText],
     ['save', 'Download backup (.json)', () => run('Saving…', () => saveFile(JSON.stringify(state, null, 2), `${fileBase}.json`, 'application/json'))],
-    ['upload', 'Import backup', () => fileRef.current?.click()],
+    ['upload', 'Import backup (.json)', () => fileRef.current?.click()],
     ['sparkle', 'Load example resume', () => { setState((s) => ({ ...s, resume: sampleResume() })); setToast('Example loaded') }],
   ]
 
@@ -153,7 +181,7 @@ export default function App() {
     if (t === 'design') return <DesignPanel r={r} update={update} />
     if (t === 'templates') return <TemplatesPanel r={r} update={update} onCustomize={() => setTab('design')} />
     if (t === 'preview') return <Preview r={r} pages={pages} />
-    return <Editor r={r} update={update} />
+    return <Editor r={r} update={update} onImport={() => resumeRef.current?.click()} />
   }
 
   const TABS: [Tab, string, IconName][] = [
@@ -218,6 +246,13 @@ export default function App() {
         </div>
       </header>
       <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importJson(f) }} />
+      <input
+        ref={resumeRef}
+        type="file"
+        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        hidden
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importResume(f) }}
+      />
 
       <main className={`layout tab-${tab}`}>
         <div className="left">
