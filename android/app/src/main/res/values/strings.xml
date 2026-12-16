@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ResumeAce</string>
+    <string name="title_activity_main">ResumeAce</string>
+    <string name="package_name">com.example.resumeace</string>
+    <string name="custom_url_scheme">com.example.resumeace</string>
+</resources>
