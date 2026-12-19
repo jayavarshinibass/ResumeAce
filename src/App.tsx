@@ -13,7 +13,7 @@ import { extractText, ImportError } from './lib/extract'
 import { parseResumeText } from './lib/parseResume'
 import { loadState, safeName, saveFile, saveState } from './lib/files'
 import { buildPdf, plainText } from './lib/pdf'
-import { aiChat, aiFixResume, getGroqKey } from './lib/groq'
+import { aiChat } from './lib/groq'
 import { atsScan, flyToButton, installSpotlight, slideTabs } from './lib/fx'
 import AiChat, { type ChatMessage } from './components/AiChat'
 import BackgroundScene from './components/BackgroundScene'
@@ -39,9 +39,9 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
   const resumeRef = useRef<HTMLInputElement>(null)
   const [undo, setUndo] = useState<{ resume: Resume; label: string } | null>(null)
-  const [aiChanges, setAiChanges] = useState<string[]>([])
   const [chat, setChat] = useState<ChatMessage[]>([])
   const [chatBusy, setChatBusy] = useState(false)
+  const [chatOpenKey, setChatOpenKey] = useState(0)
   const [burst, setBurst] = useState(0) // confetti key: bumps when the score jumps
   const [glow, setGlow] = useState(0) // preview "magic applied" flash after an AI change
   const prevScore = useRef<number | null>(null)
@@ -213,27 +213,8 @@ export default function App() {
     if (!undo) return
     setState((s) => ({ ...s, resume: undo.resume }))
     setUndo(null)
-    setAiChanges([])
     setToast(`${undo.label[0].toUpperCase()}${undo.label.slice(1)} undone`)
   }
-
-  /** Ask Groq to rewrite the resume text so it fixes the ATS problems. */
-  const aiFix = () =>
-    run('Fixing with AI…', async () => {
-      const before = r
-      const { resume, changes } = await aiFixResume(before, state.jd, report)
-      const after = scoreResume(resume, state.jd).score
-      // never make things worse: if the rewrite scores lower, keep the user's version
-      if (after < report.score) {
-        setToast(`The AI version scored lower (${after} vs ${report.score}), so your resume was kept as it is. Try again.`)
-        return
-      }
-      setUndo({ resume: before, label: 'AI fix' })
-      setState((s) => ({ ...s, resume }))
-      setAiChanges(changes)
-      setGlow((g) => g + 1)
-      setToast(`AI fix applied: ATS score ${report.score} → ${after}. Review the changes.`)
-    })
 
   /** Chat: the user asks for one change; apply it (undoable) and show the new score. */
   async function sendChat(text: string) {
@@ -268,7 +249,7 @@ export default function App() {
   ]
 
   const panel = (t: Tab) => {
-    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast} burst={burst} onScan={() => atsScan(report.matched)} />
+    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} burst={burst} onScan={() => atsScan(report.matched)} onOpenChat={() => setChatOpenKey((k) => k + 1)} />
     if (t === 'design') return <DesignPanel r={r} update={update} />
     if (t === 'templates') return <TemplatesPanel r={r} update={update} onCustomize={() => setTab('design')} />
     if (t === 'preview') return <Preview r={r} pages={pages} />
@@ -366,7 +347,7 @@ export default function App() {
           </nav>
           <div className="panel" key={active}>{panel(active)}</div>
         </div>
-        <aside className={`right ${busy === 'Fixing with AI…' || chatBusy ? 'ai-working' : ''} ${glow ? 'ai-done' : ''}`} aria-label="Live preview">
+        <aside className={`right ${chatBusy ? 'ai-working' : ''} ${glow ? 'ai-done' : ''}`} aria-label="Live preview">
           <Preview r={r} pages={pages} />
         </aside>
         {tab === 'preview' && <div className="mobile-preview">{panel('preview')}</div>}
@@ -388,11 +369,10 @@ export default function App() {
         busy={chatBusy}
         canUndo={undo?.label === 'AI chat change'}
         score={report.score}
-        hasKey={!!getGroqKey()}
         onSend={sendChat}
         onUndo={undoLast}
         onClear={() => setChat([])}
-        onSetupKey={() => setTab('ats')}
+        openKey={chatOpenKey}
       />
       {toast && <div className={`toast ${toastOut ? 'out' : ''}`} role="status" key={toast}>{toast}</div>}
     </div>

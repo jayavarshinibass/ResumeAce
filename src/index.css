@@ -338,7 +338,7 @@ input:focus, textarea:focus, select:focus {
 @media (max-width: 360px) { .btn.primary .btn-label { display: none; } .btn.primary { width: 40px; padding: 0; } }
 
 /* ---------- 6. Cards (shared surface) ---------- */
-.section, .score-card, .jd, .kw, .ai-fix, .cat, .design {
+.section, .score-card, .jd, .kw, .cat, .design {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -435,16 +435,29 @@ input:focus, textarea:focus, select:focus {
 .chip.miss { background: var(--bad-soft); color: var(--bad-ink); border-color: #fecaca; border-style: dashed; }
 @media (hover: hover) and (pointer: fine) { .chip.miss:hover { background: #fee2e2; border-style: solid; } }
 
-.ai-fix { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(135deg, var(--card) 60%, var(--brand-soft)); }
-.ai-head { display: flex; gap: 12px; align-items: flex-start; }
-.ai-head h3 { font-size: 14.5px; font-weight: 650; margin-bottom: 2px; }
-.ai-badge { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); }
-.ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ai-actions .btn, .ai-key .btn { display: inline-flex; align-items: center; gap: 6px; }
-.ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ai-key input { flex: 1 1 220px; min-width: 0; }
-.ai-key .small { flex-basis: 100%; }
-.ai-changes { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.ai-hint {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px;
+  text-align: left; font: inherit; color: inherit; cursor: pointer;
+  background: linear-gradient(120deg, rgb(238 242 252 / 0.9), rgb(245 240 255 / 0.9));
+  border: 1px dashed rgb(35 72 168 / 0.35); border-radius: var(--r-lg);
+  transition: border-color 200ms ease, box-shadow 220ms ease, transform 160ms var(--ease-out);
+}
+.ai-hint:active { transform: scale(0.99); }
+.ai-hint-icon { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: linear-gradient(140deg, #3b6fe0, var(--brand) 55%, #6b4fd8); box-shadow: 0 6px 16px -6px rgb(35 72 168 / 0.6); }
+.ai-hint-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ai-hint-text strong { font-size: 14.5px; }
+.ai-hint-text span { font-size: 13px; color: var(--muted); }
+.ai-hint-go { flex-shrink: 0; font-size: 13.5px; font-weight: 650; color: var(--brand); white-space: nowrap; }
+.ai-hint-go span { display: inline-block; transition: transform 260ms var(--ease-spring); }
+@media (hover: hover) and (pointer: fine) {
+  .ai-hint:hover { border-style: solid; border-color: var(--brand); box-shadow: var(--shadow-md); }
+  .ai-hint:hover .ai-hint-go span { transform: translate(3px, 3px); }
+  .ai-hint:hover .ai-hint-icon .i { animation: nudge 420ms var(--ease-spring); }
+}
+/* point the user at the corner: the chat button pulses while the hint is hovered */
+.app:has(.ai-hint:hover) .chat-fab { animation: fab-call 900ms var(--ease-out) infinite; }
+@keyframes fab-call { 0% { box-shadow: 0 0 0 0 rgb(59 111 224 / 0.5), 0 10px 24px -8px rgb(35 72 168 / 0.6); } 100% { box-shadow: 0 0 0 16px rgb(59 111 224 / 0), 0 10px 24px -8px rgb(35 72 168 / 0.6); } }
+@media (max-width: 520px) { .ai-hint-go { display: none; } }
 
 .cats { display: flex; flex-direction: column; gap: 10px; }
 .cat { padding: 14px 18px; }
@@ -711,6 +724,7 @@ input[type=range] { width: 220px; padding: 0; border: 0; box-shadow: none; accen
 .chat-empty p { margin: 0; max-width: 30ch; }
 .chat-hello { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; color: var(--brand); background: var(--brand-soft); }
 .chat-panel.open .chat-hello .i { animation: pop 420ms var(--ease-spring) 120ms both; }
+.chat-key input { width: min(100%, 280px); text-align: center; }
 .chat-suggest { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .chip.suggest { background: var(--card); color: var(--brand); border-color: var(--line); font-weight: 550; cursor: pointer; }
 .chat-panel.open .chip.suggest { animation: rise 260ms var(--ease-out) calc(120ms + var(--d)) backwards; }
@@ -917,9 +931,9 @@ body::after { bottom: -22vmax; right: -16vmax; background: radial-gradient(circl
 
 /* cards feel touchable: shadow deepens on hover (forms do not move while you type) */
 @media (hover: hover) and (pointer: fine) {
-  .section, .kw, .ai-fix, .jd, .score-card, .cat { transition: box-shadow 220ms ease, transform 220ms var(--ease-out), border-color 220ms ease; }
+  .section, .kw, .jd, .score-card, .cat { transition: box-shadow 220ms ease, transform 220ms var(--ease-out), border-color 220ms ease; }
   .section:hover, .jd:hover { box-shadow: var(--shadow-md); }
-  .cat:hover, .kw:hover, .ai-fix:hover, .score-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+  .cat:hover, .kw:hover, .score-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 }
 
 /* score ring: draws from empty when the ATS tab opens, glows when 90+ */
@@ -946,22 +960,6 @@ body::after { bottom: -22vmax; right: -16vmax; background: radial-gradient(circl
 /* keyword chips pop in one after another when a job description is pasted */
 .kw .chip { animation: chip-in 300ms var(--ease-spring) calc(min(var(--i, 0), 20) * 22ms) backwards; }
 @keyframes chip-in { from { opacity: 0; transform: translateY(6px) scale(0.85); } }
-
-/* "Fix with AI" button: a light sweep on hover, a moving gradient while it works */
-.btn.magic { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(110deg, var(--brand), #3b6fe0, #6b4fd8, var(--brand)) 0 0 / 300% 100%; border-color: transparent; }
-.btn.magic::after {
-  content: ''; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
-  transform: translateX(-120%);
-}
-.btn.magic.busy { animation: magic-flow 1.6s linear infinite; opacity: 1; }
-@keyframes magic-flow { to { background-position: 300% 0; } }
-@media (hover: hover) and (pointer: fine) {
-  .btn.magic:hover:not(:disabled) { background-position: 60% 0; transition: background-position 600ms var(--ease-out), transform var(--t-fast) var(--ease-out), box-shadow 200ms ease; }
-  .btn.magic:hover:not(:disabled)::after { transform: translateX(120%); transition: transform 700ms var(--ease-out); }
-}
-.ai-badge .i { transition: transform 400ms var(--ease-spring); }
-.ai-fix:hover .ai-badge .i { transform: rotate(18deg) scale(1.12); }
 
 /* live preview while the AI is working: a soft light scans down the page */
 .right.ai-working::after {
@@ -1009,7 +1007,7 @@ body::after { bottom: -22vmax; right: -16vmax; background: radial-gradient(circl
       background-color: rgb(255 255 255 / 0.8);
       backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
     }
-    .score-card, .ai-fix {
+    .score-card {
       background: linear-gradient(135deg, rgb(255 255 255 / 0.82) 55%, rgb(238 242 252 / 0.86));
       backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
     }
@@ -1075,13 +1073,13 @@ html.vt-morph::view-transition-old(root), html.vt-morph::view-transition-new(roo
 
 /* 4. Cursor spotlight: soft light + glowing border that follow the mouse */
 @media (hover: hover) and (pointer: fine) {
-  .section, .cat, .kw, .ai-fix, .jd, .score-card, .import-card, .strength, .design, .tpl-hero { position: relative; }
-  :is(.section, .cat, .kw, .ai-fix, .jd, .score-card, .import-card, .strength, .design, .tpl-hero)::after {
+  .section, .cat, .kw, .jd, .score-card, .import-card, .strength, .design, .tpl-hero { position: relative; }
+  :is(.section, .cat, .kw, .jd, .score-card, .import-card, .strength, .design, .tpl-hero)::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
     background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(59 111 224 / 0.06), transparent 45%);
     opacity: 0; transition: opacity 320ms ease;
   }
-  :is(.section, .cat, .kw, .ai-fix, .jd, .score-card, .import-card, .strength, .design, .tpl-hero)::before {
+  :is(.section, .cat, .kw, .jd, .score-card, .import-card, .strength, .design, .tpl-hero)::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
     background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(59 111 224 / 0.6), rgb(139 92 246 / 0.25) 40%, transparent 70%);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -1124,11 +1122,11 @@ html.vt-morph::view-transition-old(root), html.vt-morph::view-transition-new(roo
   .panel, .app.intro *, .ats > *, .cats > .cat, .tpls > .tpl, .tpl-current strong, .section-body, .paper, .dl-swap, .strength p { animation-name: fade !important; }
   .bottom-nav button.on .bn-icon .i, .coach.good .i, .score-dot::after, .chat-fab::after, .fab-dot, .chat-hello .i, .chat-fab:hover .fab-spark .i { animation: none !important; }
   .chat-fab, .msg, .chip.suggest, .kw .chip { animation-name: fade !important; }
-  body::before, body::after, .app.intro .logo, .btn.magic.busy, .right.ai-working::after, .tabs button.on .i, .ring-arc { animation: none !important; }
+  body::before, body::after, .app.intro .logo, .right.ai-working::after, .tabs button.on .i, .ring-arc { animation: none !important; }
   .app.intro .brand-name { animation: none !important; color: var(--ink); background: none; }
   .app.intro .logo path:last-child { animation: none !important; stroke-dasharray: none; }
-  .tpl, .cat:hover, .kw:hover, .ai-fix:hover, .score-card:hover { transform: none !important; }
-  .aura, .chat-fab.busy::after, .caret { animation: none !important; }
+  .tpl, .cat:hover, .kw:hover, .score-card:hover { transform: none !important; }
+  .aura, .chat-fab.busy::after, .caret, .app:has(.ai-hint:hover) .chat-fab { animation: none !important; }
   .chat-panel, .chat-panel.open { transform: none !important; }
   .msg.typing span { animation: none; opacity: .6; }
   .tab-ind { transition: none; }

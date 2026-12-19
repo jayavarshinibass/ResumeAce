@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getGroqKey, setGroqKey } from '../lib/groq'
 import { scoreColor } from './AtsPanel'
 import { Icon } from './icons'
 
@@ -26,6 +27,7 @@ function Typewriter({ text, onTick }: { text: string; onTick: () => void }) {
 }
 
 const SUGGESTIONS = [
+  'Fix the problems in my ATS check',
   'Make my summary stronger for ATS',
   'Add numbers and results to my bullets',
   'Which keywords am I missing?',
@@ -39,14 +41,19 @@ export default function AiChat(props: {
   busy: boolean
   canUndo: boolean
   score: number
-  hasKey: boolean
   onSend: (text: string) => void
   onUndo: () => void
   onClear: () => void
-  onSetupKey: () => void
+  /** bump to open the panel from elsewhere (e.g. the ATS check hint) */
+  openKey: number
 }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (props.openKey) setOpen(true)
+  }, [props.openKey])
   const [text, setText] = useState('')
+  const [hasKey, setHasKey] = useState(() => !!getGroqKey())
+  const [keyDraft, setKeyDraft] = useState('')
   const [seen, setSeen] = useState(props.messages.length)
   const [typedFrom] = useState(props.messages.length) // replies from before this mount show instantly
   const scrollDown = useCallback(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [])
@@ -102,11 +109,13 @@ export default function AiChat(props: {
         </header>
 
         <div className="chat-body" ref={listRef} aria-live="polite">
-          {!props.hasKey ? (
-            <div className="chat-empty">
-              <p>The AI assistant needs a Groq API key.</p>
-              <button className="btn primary" onClick={() => { setOpen(false); props.onSetupKey() }}>Add key in ATS check</button>
-            </div>
+          {!hasKey ? (
+            <form className="chat-empty chat-key" onSubmit={(e) => { e.preventDefault(); setGroqKey(keyDraft); setKeyDraft(''); setHasKey(!!getGroqKey()) }}>
+              <span className="chat-hello"><Icon name="sparkle" size={26} /></span>
+              <p><b>Add a Groq API key to start.</b><br />Get a free one at console.groq.com/keys. It is stored only on this device.</p>
+              <input type="password" autoComplete="off" value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder="gsk_…" aria-label="Groq API key" />
+              <button className="btn primary" type="submit" disabled={!keyDraft.trim()}>Save key</button>
+            </form>
           ) : props.messages.length === 0 ? (
             <div className="chat-empty">
               <span className="chat-hello"><Icon name="sparkle" size={26} /></span>
@@ -135,7 +144,7 @@ export default function AiChat(props: {
           {props.busy && <div className="msg ai typing" aria-label="AI is typing"><span /><span /><span /></div>}
         </div>
 
-        {props.hasKey && (
+        {hasKey && (
           <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send() }}>
             <textarea
               ref={inputRef}

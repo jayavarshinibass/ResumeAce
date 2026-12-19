@@ -182,7 +182,7 @@ export function atsScan(terms: string[]) {
 
 /* ---------- cursor spotlight on cards ---------- */
 
-const SPOT = '.section, .cat, .kw, .ai-fix, .jd, .score-card, .import-card, .strength, .design, .tpl-hero'
+const SPOT = '.section, .cat, .kw, .jd, .score-card, .import-card, .strength, .design, .tpl-hero'
 
 /** One listener for the whole app: the card under the mouse gets a soft light that follows the cursor. */
 export function installSpotlight() {

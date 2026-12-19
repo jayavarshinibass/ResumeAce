@@ -1,5 +1,5 @@
 /**
- * Groq API client for "Fix with AI".
+ * Groq API client for the AI chat assistant.
  *
  * The API key is never committed. It comes from, in order:
  *  1. VITE_GROQ_API_KEY at build time: .env.local (git-ignored) locally, or the
@@ -7,7 +7,7 @@
  *  2. only if the build has no key: a key the user pasted (kept on this device)
  */
 import type { AtsReport } from './ats.ts'
-import { applyAiFix, applyChatAnswer, chatPayload, CHAT_SYSTEM_PROMPT, promptPayload, SYSTEM_PROMPT, type AiFixAnswer, type ChatTurn } from './aiFix.ts'
+import { applyChatAnswer, chatPayload, CHAT_SYSTEM_PROMPT, type ChatTurn } from './aiFix.ts'
 import { uid } from './sample.ts'
 import type { Resume } from './types.ts'
 
@@ -15,9 +15,6 @@ const KEY_STORE = 'resumeace.groqKey'
 const MODEL = 'openai/gpt-oss-120b'
 
 const BUILT_IN_KEY = ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) ?? '').trim()
-
-/** True when the app was built with a shared key, so nobody has to paste one. */
-export const hasBuiltInKey = !!BUILT_IN_KEY
 
 export function getGroqKey(): string {
   if (BUILT_IN_KEY) return BUILT_IN_KEY
@@ -31,10 +28,6 @@ export function setGroqKey(key: string) {
     if (key.trim()) localStorage.setItem(KEY_STORE, key.trim())
     else localStorage.removeItem(KEY_STORE)
   } catch { /* storage blocked */ }
-}
-
-export function hasSavedKey(): boolean {
-  try { return !!localStorage.getItem(KEY_STORE) } catch { return false }
 }
 
 type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
@@ -66,15 +59,6 @@ async function callGroq(messages: Msg[]): Promise<unknown> {
   } catch {
     throw new Error('The AI reply could not be read. Try again.')
   }
-}
-
-/** Full fix: rewrite everything to fix the ATS problems. */
-export async function aiFixResume(r: Resume, jd: string, report: AtsReport): Promise<{ resume: Resume; changes: string[] }> {
-  const answer = await callGroq([
-    { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: promptPayload(r, jd, report) },
-  ])
-  return applyAiFix(r, (answer ?? {}) as AiFixAnswer, uid)
 }
 
 /** Chat: make only the change the user asks for (or just answer a question). */
