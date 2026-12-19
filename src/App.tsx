@@ -13,6 +13,7 @@ import { extractText, ImportError } from './lib/extract'
 import { parseResumeText } from './lib/parseResume'
 import { loadState, safeName, saveFile, saveState } from './lib/files'
 import { buildPdf, plainText } from './lib/pdf'
+import { aiFixResume } from './lib/groq'
 import { emptyResume, SAMPLE_JD, sampleResume } from './lib/sample'
 import type { Resume } from './lib/types'
 
@@ -34,7 +35,8 @@ export default function App() {
   const [menu, setMenu] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const resumeRef = useRef<HTMLInputElement>(null)
-  const [undo, setUndo] = useState<Resume | null>(null)
+  const [undo, setUndo] = useState<{ resume: Resume; label: string } | null>(null)
+  const [aiChanges, setAiChanges] = useState<string[]>([])
   const menuRef = useRef<HTMLDivElement>(null)
   const r = state.resume
 
@@ -157,7 +159,7 @@ export default function App() {
       const { resume, found } = parseResumeText(text)
       // keep the user's chosen design; take the section order from their file
       resume.settings = { ...r.settings, order: resume.settings.order }
-      setUndo(r)
+      setUndo({ resume: r, label: 'import' })
       setState((s) => ({ ...s, resume }))
       setTab('edit')
       setToast(
@@ -167,9 +169,29 @@ export default function App() {
       )
     })
 
+  function undoLast() {
+    if (!undo) return
+    setState((s) => ({ ...s, resume: undo.resume }))
+    setUndo(null)
+    setAiChanges([])
+    setToast(`${undo.label[0].toUpperCase()}${undo.label.slice(1)} undone`)
+  }
+
+  /** Ask Groq to rewrite the resume text so it fixes the ATS problems. */
+  const aiFix = () =>
+    run('Fixing with AI…', async () => {
+      const before = r
+      const { resume, changes } = await aiFixResume(before, state.jd, report)
+      setUndo({ resume: before, label: 'AI fix' })
+      setState((s) => ({ ...s, resume }))
+      setAiChanges(changes)
+      const after = scoreResume(resume, state.jd).score
+      setToast(`AI fix applied: ATS score ${report.score} → ${after}. Review the changes.`)
+    })
+
   const menuItems: [IconName, string, () => void][] = [
     ['upload', 'Import resume (PDF / Word)', () => resumeRef.current?.click()],
-    ...(undo ? [['undo', 'Undo import', () => { setState((s) => ({ ...s, resume: undo })); setUndo(null); setToast('Import undone') }] as [IconName, string, () => void]] : []),
+    ...(undo ? [['undo', `Undo ${undo.label}`, undoLast] as [IconName, string, () => void]] : []),
     ['copy', 'Copy as plain text', copyText],
     ['save', 'Download backup (.json)', () => run('Saving…', () => saveFile(JSON.stringify(state, null, 2), `${fileBase}.json`, 'application/json'))],
     ['upload', 'Import backup (.json)', () => fileRef.current?.click()],
@@ -177,7 +199,7 @@ export default function App() {
   ]
 
   const panel = (t: Tab) => {
-    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} />
+    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast} />
     if (t === 'design') return <DesignPanel r={r} update={update} />
     if (t === 'templates') return <TemplatesPanel r={r} update={update} onCustomize={() => setTab('design')} />
     if (t === 'preview') return <Preview r={r} pages={pages} />

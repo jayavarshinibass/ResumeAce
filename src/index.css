@@ -338,7 +338,7 @@ input:focus, textarea:focus, select:focus {
 @media (max-width: 360px) { .btn.primary .btn-label { display: none; } .btn.primary { width: 40px; padding: 0; } }
 
 /* ---------- 6. Cards (shared surface) ---------- */
-.section, .score-card, .jd, .kw, .cat, .design {
+.section, .score-card, .jd, .kw, .ai-fix, .cat, .design {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -434,6 +434,17 @@ input:focus, textarea:focus, select:focus {
 .chip.ok { background: var(--good-soft); color: var(--good-ink); border-color: #bbf7d0; }
 .chip.miss { background: var(--bad-soft); color: var(--bad-ink); border-color: #fecaca; border-style: dashed; }
 @media (hover: hover) and (pointer: fine) { .chip.miss:hover { background: #fee2e2; border-style: solid; } }
+
+.ai-fix { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(135deg, var(--card) 60%, var(--brand-soft)); }
+.ai-head { display: flex; gap: 12px; align-items: flex-start; }
+.ai-head h3 { font-size: 14.5px; font-weight: 650; margin-bottom: 2px; }
+.ai-badge { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); }
+.ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ai-actions .btn, .ai-key .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ai-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-key input { flex: 1 1 220px; min-width: 0; }
+.ai-key .small { flex-basis: 100%; }
+.ai-changes { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
 
 .cats { display: flex; flex-direction: column; gap: 10px; }
 .cat { padding: 14px 18px; }

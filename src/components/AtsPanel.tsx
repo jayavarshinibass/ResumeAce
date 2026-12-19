@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import type { AtsReport } from '../lib/ats'
+import { getGroqKey, hasSavedKey, setGroqKey } from '../lib/groq'
 import { uid } from '../lib/sample'
 import type { Resume } from '../lib/types'
+import { Icon } from './icons'
 import { CountUp } from './motion'
 
 export function scoreColor(s: number) {
@@ -32,8 +35,23 @@ export default function AtsPanel(props: {
   setJd: (v: string) => void
   update: (fn: (r: Resume) => void) => void
   loadSampleJd: () => void
+  onAiFix: () => void
+  aiBusy: boolean
+  aiChanges: string[]
+  canUndoAi: boolean
+  onUndoAi: () => void
 }) {
   const { report } = props
+  const [hasKey, setHasKey] = useState(() => !!getGroqKey())
+  const [editKey, setEditKey] = useState(false)
+  const [keyDraft, setKeyDraft] = useState('')
+
+  function saveKey() {
+    setGroqKey(keyDraft)
+    setKeyDraft('')
+    setEditKey(false)
+    setHasKey(!!getGroqKey())
+  }
   const verdict =
     report.score >= 90 ? 'Excellent. Ready to apply.' : report.score >= 80 ? 'Strong. A few fixes will push it past 90.' : report.score >= 65 ? 'Good start. Fix the red and orange items below.' : 'Needs work. Start with the red items.'
 
@@ -77,6 +95,58 @@ export default function AtsPanel(props: {
           {props.jd && <button className="link" onClick={() => props.setJd('')}>Clear</button>}
         </span>
       </label>
+
+      <div className="ai-fix">
+        <div className="ai-head">
+          <span className="ai-badge"><Icon name="sparkle" size={18} /></span>
+          <div>
+            <h3>Fix with AI</h3>
+            <p className="muted small">
+              Groq AI rewrites your summary, bullets and skills to fix the items below{report.hasJd ? ' and match this job' : ''}. Your names, companies and dates stay as they are.
+            </p>
+          </div>
+        </div>
+
+        {hasKey && !editKey ? (
+          <div className="row ai-actions">
+            <button className="btn primary" onClick={props.onAiFix} disabled={props.aiBusy}>
+              {props.aiBusy ? <span className="spinner" /> : <Icon name="sparkle" />}
+              {props.aiBusy ? 'Fixing…' : 'Fix my resume with AI'}
+            </button>
+            {props.canUndoAi && !props.aiBusy && (
+              <button className="btn" onClick={props.onUndoAi}><Icon name="undo" />Undo AI fix</button>
+            )}
+            <button className="link" onClick={() => setEditKey(true)}>{hasSavedKey() ? 'Change API key' : 'Use my own API key'}</button>
+          </div>
+        ) : (
+          <form className="ai-key" onSubmit={(e) => { e.preventDefault(); saveKey() }}>
+            <input
+              type="password"
+              autoComplete="off"
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="Paste your Groq API key (gsk_…)"
+              aria-label="Groq API key"
+            />
+            <button className="btn primary" type="submit" disabled={!keyDraft.trim()}>Save key</button>
+            {hasSavedKey() && <button className="link" type="button" onClick={() => { setGroqKey(''); setEditKey(false); setHasKey(!!getGroqKey()) }}>Remove saved key</button>}
+            {hasKey && <button className="link" type="button" onClick={() => setEditKey(false)}>Cancel</button>}
+            <span className="muted small">
+              Get a free key at console.groq.com/keys. It is stored only on this device.
+            </span>
+          </form>
+        )}
+
+        {props.aiChanges.length > 0 && (
+          <div className="ai-changes">
+            <strong>What the AI changed</strong>
+            <ul className="tips">
+              {props.aiChanges.map((c, i) => <li key={i} className="good"><span className="ti">✓</span>{c}</li>)}
+            </ul>
+            <p className="muted small">Check every line in the Content tab. Replace any <b>[X]</b> placeholder with your real number.</p>
+          </div>
+        )}
+      </div>
 
       {report.hasJd && (
         <div className="kw">
