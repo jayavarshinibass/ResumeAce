@@ -64,3 +64,19 @@ test('pdf builds for every template and handles odd characters', async () => {
   }
   assert.ok(plainText(sampleResume()).includes('WORK EXPERIENCE'))
 })
+
+test('action verbs: past and present tense, irregulars', async () => {
+  const { isActionVerb } = await import('../src/lib/ats.ts')
+  for (const w of ['Built', 'Build', 'Builds', 'Develop', 'Develops', 'Design', 'Own', 'Collaborate', 'Improve', 'Implement', 'Lead', 'Led', 'Optimize', 'Plan', 'Simplify'])
+    assert.ok(isActionVerb(w), w)
+  for (const w of ['The', 'Responsible', 'Worked', 'Was', ''])
+    assert.ok(!isActionVerb(w), w)
+})
+
+test('[X] placeholders are flagged and do not count as numbers', () => {
+  const r = sampleResume()
+  r.experience[0].bullets = 'Improved page speed by [X]% using lazy loading and code splitting across the app'
+  const rep = scoreResume(r)
+  const tips = rep.categories.flatMap((c) => c.tips.map((t) => t.text)).join('\n')
+  assert.match(tips, /\[X\] placeholders/)
+})

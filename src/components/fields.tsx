@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { ACTION_VERBS, firstWord, lines, wordCount } from '../lib/ats'
+import { firstWord, isActionVerb, lines, PLACEHOLDER_RE, wordCount } from '../lib/ats'
 import { Icon } from './icons'
 
 export function Field(props: {
@@ -57,7 +57,8 @@ export function BulletCoach({ text }: { text: string }) {
   const issues = items
     .map((l, i) => {
       const p: string[] = []
-      if (!ACTION_VERBS.has(firstWord(l))) p.push('start with an action verb')
+      if (!isActionVerb(firstWord(l))) p.push('start with an action verb')
+      if (PLACEHOLDER_RE.test(l)) p.push('replace [X] with your real number')
       if (!/\d|%|₹|\$/.test(l)) p.push('add a number or result')
       const n = wordCount(l)
       if (n < 8) p.push('too short')

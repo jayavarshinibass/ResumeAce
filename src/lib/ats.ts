@@ -39,6 +39,32 @@ export const ACTION_VERBS = new Set(
   `achieved accelerated added analyzed architected automated boosted built championed coached collaborated completed conducted configured consolidated created cut debugged decreased delivered deployed designed developed directed drove eliminated enabled engineered enhanced established executed expanded facilitated generated grew guided handled identified implemented improved increased initiated integrated introduced launched led maintained managed mentored migrated modernized monitored negotiated optimized orchestrated organized owned partnered piloted planned presented prioritized produced published raised rebuilt redesigned reduced refactored resolved restructured revamped saved scaled secured shipped simplified spearheaded standardized streamlined strengthened supported tested trained transformed tripled troubleshot unified upgraded validated won wrote doubled earned exceeded fixed authored audited coordinated defined drafted evaluated forecasted founded hired influenced instituted investigated leveraged lowered mapped measured modeled converted crafted customized documented recruited researched reviewed scheduled served solved structured surpassed translated`.split(/\s+/),
 )
 
+// present-tense forms of irregular verbs, for current roles ("Lead", "Build")
+const IRREGULAR: Record<string, string> = {
+  build: 'built', lead: 'led', write: 'wrote', drive: 'drove', win: 'won', cut: 'cut', grow: 'grew', make: 'built',
+  run: 'managed', teach: 'trained', hold: 'owned', set: 'established', give: 'presented', take: 'owned', sell: 'negotiated',
+}
+
+/** True for an action verb in past tense ("Built") or present tense / 3rd person ("Build", "Builds", "Develop"). */
+export function isActionVerb(word: string): boolean {
+  const w = word.toLowerCase()
+  if (!w) return false
+  if (ACTION_VERBS.has(w)) return true
+  const bases = [w]
+  if (w.endsWith('ies')) bases.push(w.slice(0, -3) + 'y')
+  else if (w.endsWith('es')) bases.push(w.slice(0, -2), w.slice(0, -1))
+  else if (w.endsWith('s')) bases.push(w.slice(0, -1))
+  return bases.some((b) =>
+    (IRREGULAR[b] && ACTION_VERBS.has(IRREGULAR[b])) ||
+    ACTION_VERBS.has(b + 'ed') || ACTION_VERBS.has(b + 'd') ||
+    (b.endsWith('y') && ACTION_VERBS.has(b.slice(0, -1) + 'ied')) ||
+    ACTION_VERBS.has(b + b.slice(-1) + 'ed'),
+  )
+}
+
+/** Placeholders like [X], [X]%, [N] left behind for the user to fill in. */
+export const PLACEHOLDER_RE = /\[(?:x|n|#|\d*x|number|value)\]/i
+
 export const WEAK_PHRASES = [
   'responsible for', 'worked on', 'helped with', 'helped in', 'assisted in', 'involved in', 'duties included',
   'tasks included', 'various', 'etc', 'hard working', 'hardworking', 'team player', 'go-getter', 'think outside the box',
@@ -214,8 +240,8 @@ export function scoreResume(r: Resume, jd = ''): AtsReport {
 
   /* 2. impact of bullets (20) */
   const bullets = [...r.experience.flatMap((e) => lines(e.bullets)), ...r.projects.flatMap((p) => lines(p.bullets))]
-  const withVerb = bullets.filter((b) => ACTION_VERBS.has(firstWord(b)))
-  const withNum = bullets.filter((b) => /\d|%|₹|\$/.test(b))
+  const withVerb = bullets.filter((b) => isActionVerb(firstWord(b)))
+  const withNum = bullets.filter((b) => /\d|%|₹|\$/.test(b.replace(new RegExp(PLACEHOLDER_RE.source, 'gi'), '')))
   {
     const tips: Tip[] = []
     let s = 0
@@ -225,7 +251,7 @@ export function scoreResume(r: Resume, jd = ''): AtsReport {
       const vr = withVerb.length / bullets.length
       const nr = withNum.length / bullets.length
       s = Math.round(Math.min(1, vr / 0.9) * 10 + Math.min(1, nr / 0.6) * 10)
-      const noVerb = bullets.filter((b) => !ACTION_VERBS.has(firstWord(b)))
+      const noVerb = bullets.filter((b) => !isActionVerb(firstWord(b)))
       if (noVerb.length) tips.push({ level: vr < 0.6 ? 'bad' : 'warn', text: `Start these with an action verb (Built, Improved, Led…): "${short(noVerb[0])}"${noVerb.length > 1 ? ` and ${noVerb.length - 1} more` : ''}` })
       else tips.push({ level: 'good', text: 'Every bullet starts with a strong action verb.' })
       if (nr < 0.6) tips.push({ level: nr < 0.3 ? 'bad' : 'warn', text: `Only ${withNum.length} of ${bullets.length} bullets have numbers. Add results: %, time saved, users, ₹, team size.` })
@@ -311,6 +337,11 @@ export function scoreResume(r: Resume, jd = ''): AtsReport {
     if (/(^|\s)(i|my|me)(\s|$)/i.test(` ${r.summary} ${bullets.join(' ')} `)) {
       s -= 1
       tips.push({ level: 'warn', text: 'Avoid "I", "me", "my". Resumes are written without personal pronouns.' })
+    }
+    const holes = text.split('\n').filter((l) => PLACEHOLDER_RE.test(l))
+    if (holes.length) {
+      s -= 2
+      tips.push({ level: 'bad', text: `Replace the [X] placeholders with your real numbers, or remove them (${holes.length} left): "${short(holes[0].replace(/^[\s•\-*·▪●]+/, ''))}"` })
     }
     if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(text)) {
       s -= 1
