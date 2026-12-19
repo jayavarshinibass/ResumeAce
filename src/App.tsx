@@ -7,14 +7,16 @@ import DesignPanel from './components/DesignPanel'
 import TemplatesPanel from './components/TemplatesPanel'
 import Preview from './components/Preview'
 import { Icon, Logo, type IconName } from './components/icons'
-import { CountUp, HoldButton } from './components/motion'
+import { Confetti, CountUp, HoldButton } from './components/motion'
 import { scoreResume } from './lib/ats'
 import { extractText, ImportError } from './lib/extract'
 import { parseResumeText } from './lib/parseResume'
 import { loadState, safeName, saveFile, saveState } from './lib/files'
 import { buildPdf, plainText } from './lib/pdf'
-import { aiChat, aiFixResume } from './lib/groq'
+import { aiChat, aiFixResume, getGroqKey } from './lib/groq'
+import { atsScan, flyToButton, installSpotlight, slideTabs } from './lib/fx'
 import AiChat, { type ChatMessage } from './components/AiChat'
+import BackgroundScene from './components/BackgroundScene'
 import { emptyResume, SAMPLE_JD, sampleResume } from './lib/sample'
 import type { Resume } from './lib/types'
 
@@ -40,6 +42,9 @@ export default function App() {
   const [aiChanges, setAiChanges] = useState<string[]>([])
   const [chat, setChat] = useState<ChatMessage[]>([])
   const [chatBusy, setChatBusy] = useState(false)
+  const [burst, setBurst] = useState(0) // confetti key: bumps when the score jumps
+  const [glow, setGlow] = useState(0) // preview "magic applied" flash after an AI change
+  const prevScore = useRef<number | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const r = state.resume
 
@@ -52,6 +57,37 @@ export default function App() {
   const setJd = (jd: string) => setState((s) => ({ ...s, jd }))
 
   const report = useMemo(() => scoreResume(r, state.jd), [r, state.jd])
+
+  // celebrate real wins: a jump of 3+ points, or crossing 90
+  // (only when the resume improved, not when the job description was pasted or cleared)
+  const prevJd = useRef(state.jd)
+  useEffect(() => {
+    const prev = prevScore.current
+    const jdChanged = prevJd.current !== state.jd
+    prevScore.current = report.score
+    prevJd.current = state.jd
+    if (prev === null || intro || jdChanged) return
+    if (report.score - prev >= 3 || (prev < 90 && report.score >= 90)) setBurst((b) => b + 1)
+  }, [report.score, state.jd, intro])
+
+  useEffect(() => {
+    if (!glow) return
+    const t = setTimeout(() => setGlow(0), 1600)
+    return () => clearTimeout(t)
+  }, [glow])
+
+  useEffect(() => installSpotlight(), [])
+
+  // ATS scanner: when a job description is pasted (or the ATS tab opens with one), sweep the preview
+  const prevHasJd = useRef(report.hasJd)
+  useEffect(() => {
+    const pasted = report.hasJd && !prevHasJd.current
+    prevHasJd.current = report.hasJd
+    if (tab === 'ats' && report.hasJd && (pasted || !intro)) {
+      const t = setTimeout(() => atsScan(report.matched), pasted ? 350 : 600)
+      return () => clearTimeout(t)
+    }
+  }, [report.hasJd, tab])
 
   // autosave + page count (debounced)
   useEffect(() => {
@@ -120,6 +156,7 @@ export default function App() {
 
   const downloadPdf = () =>
     run('Creating PDF…', async () => {
+      flyToButton(document.querySelector<HTMLElement>('.btn.dl'))
       const { bytes } = await buildPdf(r)
       await saveFile(bytes, `${fileBase}.pdf`, 'application/pdf')
       setDone(true)
@@ -185,10 +222,16 @@ export default function App() {
     run('Fixing with AI…', async () => {
       const before = r
       const { resume, changes } = await aiFixResume(before, state.jd, report)
+      const after = scoreResume(resume, state.jd).score
+      // never make things worse: if the rewrite scores lower, keep the user's version
+      if (after < report.score) {
+        setToast(`The AI version scored lower (${after} vs ${report.score}), so your resume was kept as it is. Try again.`)
+        return
+      }
       setUndo({ resume: before, label: 'AI fix' })
       setState((s) => ({ ...s, resume }))
       setAiChanges(changes)
-      const after = scoreResume(resume, state.jd).score
+      setGlow((g) => g + 1)
       setToast(`AI fix applied: ATS score ${report.score} → ${after}. Review the changes.`)
     })
 
@@ -203,6 +246,7 @@ export default function App() {
       if (resume) {
         setUndo({ resume: before, label: 'AI chat change' })
         setState((s) => ({ ...s, resume }))
+        setGlow((g) => g + 1)
         setChat((c) => [...c, { role: 'ai', text: reply, score: [report.score, scoreResume(resume, state.jd).score] }])
       } else {
         setChat((c) => [...c, { role: 'ai', text: reply }])
@@ -224,8 +268,7 @@ export default function App() {
   ]
 
   const panel = (t: Tab) => {
-    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast}
-      chat={<AiChat messages={chat} busy={chatBusy} canUndo={undo?.label === 'AI chat change'} onSend={sendChat} onUndo={undoLast} onClear={() => setChat([])} />} />
+    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast} burst={burst} onScan={() => atsScan(report.matched)} />
     if (t === 'design') return <DesignPanel r={r} update={update} />
     if (t === 'templates') return <TemplatesPanel r={r} update={update} onCustomize={() => setTab('design')} />
     if (t === 'preview') return <Preview r={r} pages={pages} />
@@ -240,9 +283,15 @@ export default function App() {
     ['preview', 'Preview', 'file'],
   ]
   const active = tab === 'preview' ? 'edit' : tab
+  /** Switch tabs with a direction-aware slide (left tab → slides from the left). */
+  const goTab = (t: Tab) => {
+    const idx = (x: Tab) => TABS.findIndex(([k]) => k === x)
+    slideTabs(idx(tab), idx(t), () => setTab(t))
+  }
 
   return (
     <div className={`app ${intro ? 'intro' : ''}`}>
+      <BackgroundScene />
       <header className="top">
         <div className="brand">
           <Logo />
@@ -258,12 +307,13 @@ export default function App() {
           <button
             className="score-pill"
             style={{ ['--score' as string]: scoreColor(report.score) }}
-            onClick={() => setTab('ats')}
+            onClick={() => goTab('ats')}
             title="Open ATS check"
           >
             <span className="score-dot" key={report.score} />
             <b><CountUp value={report.score} /></b>
             <span>ATS score</span>
+            {burst > 0 && <Confetti key={burst} />}
           </button>
           <div className="menu-wrap" ref={menuRef}>
             <button className="btn ghost icon-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu" aria-label="More actions">
@@ -307,7 +357,7 @@ export default function App() {
           <nav className="tabs desktop-tabs" role="tablist" style={{ ['--i' as string]: TABS.findIndex(([t]) => t === active), ['--n' as string]: TABS.length - 1 }}>
             <span className="tab-ind" aria-hidden="true" />
             {TABS.slice(0, -1).map(([t, label, icon]) => (
-              <button key={t} role="tab" aria-selected={active === t} className={active === t ? 'on' : ''} onClick={() => setTab(t)}>
+              <button key={t} role="tab" aria-selected={active === t} className={active === t ? 'on' : ''} onClick={() => goTab(t)}>
                 <Icon name={icon} size={16} />
                 {label}
                 {t === 'ats' && <span className="tab-badge" style={{ ['--score' as string]: scoreColor(report.score) }}>{report.score}</span>}
@@ -316,7 +366,7 @@ export default function App() {
           </nav>
           <div className="panel" key={active}>{panel(active)}</div>
         </div>
-        <aside className="right" aria-label="Live preview">
+        <aside className={`right ${busy === 'Fixing with AI…' || chatBusy ? 'ai-working' : ''} ${glow ? 'ai-done' : ''}`} aria-label="Live preview">
           <Preview r={r} pages={pages} />
         </aside>
         {tab === 'preview' && <div className="mobile-preview">{panel('preview')}</div>}
@@ -324,7 +374,7 @@ export default function App() {
 
       <nav className="bottom-nav">
         {TABS.map(([t, label, icon]) => (
-          <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined}>
+          <button key={t} className={tab === t ? 'on' : ''} onClick={() => goTab(t)} aria-current={tab === t ? 'page' : undefined}>
             <span className="bn-icon">
               <Icon name={icon} size={22} />
               {t === 'ats' && <span className="bn-score" style={{ ['--score' as string]: scoreColor(report.score) }}>{report.score}</span>}
@@ -333,6 +383,17 @@ export default function App() {
           </button>
         ))}
       </nav>
+      <AiChat
+        messages={chat}
+        busy={chatBusy}
+        canUndo={undo?.label === 'AI chat change'}
+        score={report.score}
+        hasKey={!!getGroqKey()}
+        onSend={sendChat}
+        onUndo={undoLast}
+        onClear={() => setChat([])}
+        onSetupKey={() => setTab('ats')}
+      />
       {toast && <div className={`toast ${toastOut ? 'out' : ''}`} role="status" key={toast}>{toast}</div>}
     </div>
   )

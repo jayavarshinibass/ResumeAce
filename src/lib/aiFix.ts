@@ -24,6 +24,7 @@ Rewrite the resume text to fix those problems. Rules:
 - Never invent employers, job titles, dates, degrees, certifications, metrics or skills the person does not show. Only rephrase and strengthen what is there.
 - NEVER output placeholders such as [X], [N], XX or "X%". Keep every number that is already in the resume. Where there is no number, write a concrete qualitative result instead (scope, users, modules, outcome). Do not make numbers up.
 - If the resume already contains placeholders like [X], rewrite that phrase without the placeholder.
+- Always write numbers as digits, never as words: "15+ components", "30%", "50,000 users", "from 62 to 91". ATS software looks for digits.
 - Every bullet starts with a strong past-tense action verb (Built, Led, Improved, Designed...), 8-32 words, no "I", "me", "my", no weak phrases like "responsible for" or "worked on".
 - Work the job description's missing keywords into bullets, the summary or skills ONLY where the existing resume shows the person has that skill.
 - Summary: 2-4 lines, 25-70 words: role, years of experience, top skills, one strength.
@@ -120,6 +121,7 @@ Each message gives you their current resume as JSON, the job description (if any
 Do exactly what they ask, and only that. Rules:
 - Never invent employers, job titles, dates, degrees, certifications, metrics or skills they do not show. If they ask you to add a skill or number, use what they tell you in the chat.
 - Never output placeholders such as [X], [N], XX or "X%". If a number is needed and unknown, ask them for it instead of changing anything.
+- Always write numbers as digits, never as words ("30%", "15+", "50,000 users").
 - Bullets start with a strong action verb, 8-32 words, no "I", "me", "my", no weak phrases like "responsible for" or "worked on".
 - If the request is a question or advice ("why is my score low?", "what should I fix first?"), answer it and do not change the resume.
 - You can only change: summary, experience bullets, project bullets, skills and achievements. If they ask to change a name, company, date, education or contact details, tell them to edit it in the Content tab.

@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { AtsReport } from '../lib/ats'
 import { getGroqKey, hasBuiltInKey, hasSavedKey, setGroqKey } from '../lib/groq'
 import { uid } from '../lib/sample'
 import type { Resume } from '../lib/types'
 import { Icon } from './icons'
-import { CountUp } from './motion'
+import { Confetti, CountUp } from './motion'
 
 export function scoreColor(s: number) {
   return s >= 85 ? 'var(--good)' : s >= 65 ? 'var(--warn)' : 'var(--bad)'
@@ -14,14 +14,14 @@ export function ScoreRing({ score, size = 120 }: { score: number; size?: number 
   const r = 52
   const c = 2 * Math.PI * r
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={`ATS score ${score} out of 100`}>
+    <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={`ATS score ${score} out of 100`} className={`ring ${score >= 90 ? 'excellent' : ''}`}>
       <circle cx="60" cy="60" r={r} fill="none" stroke="var(--line)" strokeWidth="10" />
       <circle
-        cx="60" cy="60" r={r} fill="none" stroke={scoreColor(score)} strokeWidth="10" strokeLinecap="round"
+        className="ring-arc" cx="60" cy="60" r={r} fill="none" stroke={scoreColor(score)} strokeWidth="10" strokeLinecap="round"
         strokeDasharray={c} strokeDashoffset={c * (1 - score / 100)} transform="rotate(-90 60 60)"
-        style={{ transition: 'stroke-dashoffset .5s' }}
+        style={{ ['--c' as string]: c }}
       />
-      <text x="60" y="64" textAnchor="middle" fontSize="32" fontWeight="800" fill="var(--ink)"><CountUp value={score} /></text>
+      <text x="60" y="64" textAnchor="middle" fontSize="32" fontWeight="800" fill="var(--ink)"><CountUp value={score} start={0} ms={900} /></text>
       <text x="60" y="84" textAnchor="middle" fontSize="11" fill="var(--muted)">out of 100</text>
     </svg>
   )
@@ -40,7 +40,8 @@ export default function AtsPanel(props: {
   aiChanges: string[]
   canUndoAi: boolean
   onUndoAi: () => void
-  chat: ReactNode
+  burst: number
+  onScan: () => void
 }) {
   const { report } = props
   const [hasKey, setHasKey] = useState(() => !!getGroqKey())
@@ -71,7 +72,10 @@ export default function AtsPanel(props: {
   return (
     <div className="ats">
       <div className="score-card">
-        <ScoreRing score={report.score} />
+        <span className="ring-wrap">
+          <ScoreRing score={report.score} />
+          {props.burst > 0 && <Confetti key={props.burst} count={30} />}
+        </span>
         <div>
           <h2>{report.hasJd ? 'ATS match score' : 'ATS readiness score'}</h2>
           <p>{verdict}</p>
@@ -97,7 +101,7 @@ export default function AtsPanel(props: {
         </span>
       </label>
 
-      <div className="ai-fix">
+      <div className={`ai-fix ${props.aiBusy ? 'aura' : ''}`}>
         <div className="ai-head">
           <span className="ai-badge"><Icon name="sparkle" size={18} /></span>
           <div>
@@ -110,7 +114,7 @@ export default function AtsPanel(props: {
 
         {hasKey && !editKey ? (
           <div className="row ai-actions">
-            <button className="btn primary" onClick={props.onAiFix} disabled={props.aiBusy}>
+            <button className={`btn primary magic ${props.aiBusy ? 'busy' : ''}`} onClick={props.onAiFix} disabled={props.aiBusy}>
               {props.aiBusy ? <span className="spinner" /> : <Icon name="sparkle" />}
               {props.aiBusy ? 'Fixing…' : 'Fix my resume with AI'}
             </button>
@@ -149,21 +153,22 @@ export default function AtsPanel(props: {
         )}
       </div>
 
-      {hasKey && props.chat}
-
       {report.hasJd && (
         <div className="kw">
           <h3>Keywords from this job</h3>
           <div className="chips">
-            {report.matched.map((k) => (
-              <span key={k} className="chip ok">✓ {k}</span>
+            {report.matched.map((k, i) => (
+              <span key={k} className="chip ok" style={{ ['--i' as string]: i }}>✓ {k}</span>
             ))}
-            {report.missing.map((k) => (
-              <button key={k} className="chip miss" onClick={() => addSkill(k)} title="Add to skills">
+            {report.missing.map((k, i) => (
+              <button key={k} className="chip miss" style={{ ['--i' as string]: report.matched.length + i }} onClick={() => addSkill(k)} title="Add to skills">
                 + {k}
               </button>
             ))}
           </div>
+          {report.matched.length > 0 && (
+            <button className="link scan-link" onClick={props.onScan}><Icon name="target" size={15} />Show matches on my resume</button>
+          )}
           {report.missing.length > 0 && (
             <p className="muted small">
               Tap a missing keyword to add it to your skills, <b>only if you really have that skill</b>. Better still, mention it inside an experience bullet.

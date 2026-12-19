@@ -1,6 +1,8 @@
 import { TEMPLATES } from '../lib/pdf'
 import type { Resume, TemplateId } from '../lib/types'
 import { Icon } from './icons'
+import { tilt } from './motion'
+import { morphTemplate } from '../lib/fx'
 import { Paper } from './Preview'
 
 /** Template gallery: every card is the user's own resume rendered in that template. */
@@ -26,8 +28,9 @@ export default function TemplatesPanel(props: { r: Resume; update: (fn: (r: Resu
           <button
             key={id}
             className={`tpl ${r.settings.template === id ? 'on' : ''}`}
-            onClick={() => update((d) => void (d.settings.template = id))}
+            onClick={(e) => { if (r.settings.template !== id) morphTemplate(e.currentTarget, () => update((d) => void (d.settings.template = id))) }}
             aria-pressed={r.settings.template === id}
+            {...tilt}
           >
             <span className="tpl-check"><Icon name="check" size={14} /></span>
             <span className="tpl-mini" aria-hidden="true">
