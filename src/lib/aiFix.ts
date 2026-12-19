@@ -112,3 +112,38 @@ export function applyAiFix(r: Resume, answer: AiFixAnswer, uid: () => string): {
   const changes = strList(answer.changes) ?? []
   return { resume: next, changes }
 }
+
+/* ---------- chat: the user asks for one change at a time ---------- */
+
+export const CHAT_SYSTEM_PROMPT = `You are an expert resume writer chatting with a job seeker inside a resume builder. You help them raise their ATS score.
+Each message gives you their current resume as JSON, the job description (if any), the ATS problems, and their request.
+Do exactly what they ask, and only that. Rules:
+- Never invent employers, job titles, dates, degrees, certifications, metrics or skills they do not show. If they ask you to add a skill or number, use what they tell you in the chat.
+- Never output placeholders such as [X], [N], XX or "X%". If a number is needed and unknown, ask them for it instead of changing anything.
+- Bullets start with a strong action verb, 8-32 words, no "I", "me", "my", no weak phrases like "responsible for" or "worked on".
+- If the request is a question or advice ("why is my score low?", "what should I fix first?"), answer it and do not change the resume.
+- You can only change: summary, experience bullets, project bullets, skills and achievements. If they ask to change a name, company, date, education or contact details, tell them to edit it in the Content tab.
+Reply with ONLY a JSON object:
+{"reply": string, "update": {"summary"?: string, "experience"?: [{"id": string, "bullets": string[]}], "projects"?: [{"id": string, "bullets": string[]}], "skills"?: [{"category": string, "items": string[]}], "achievements"?: string[]}}
+- "reply": 1-4 short, friendly sentences: what you changed and why it helps ATS, or your answer. Plain text, no markdown.
+- "update": include ONLY the parts you changed. For an experience or project, give ALL of its bullets (the full new list). For skills, give the FULL new skills list (every group). Use {} if nothing changes.`
+
+export interface ChatTurn {
+  role: 'user' | 'ai'
+  text: string
+}
+
+/** The user message for one chat turn: fresh resume context + recent history + the request. */
+export function chatPayload(r: Resume, jd: string, report: AtsReport, history: ChatTurn[], request: string): string {
+  const recent = history.slice(-8).map((t) => `${t.role === 'user' ? 'User' : 'You'}: ${t.text}`).join('\n')
+  return [promptPayload(r, jd, report), recent ? `EARLIER IN THIS CHAT:\n${recent}` : '', `REQUEST:\n${request.trim()}`].filter(Boolean).join('\n\n')
+}
+
+/** Parse a chat reply. Returns the text and the resume with any update applied (null if nothing changed). */
+export function applyChatAnswer(r: Resume, raw: unknown, uid: () => string): { reply: string; resume: Resume | null } {
+  const obj = raw && typeof raw === 'object' ? (raw as { reply?: unknown; update?: unknown }) : {}
+  const reply = str(obj.reply) ?? 'Done.'
+  const update = obj.update && typeof obj.update === 'object' ? (obj.update as AiFixAnswer) : {}
+  const { resume } = applyAiFix(r, { ...update, changes: undefined }, uid)
+  return { reply, resume: JSON.stringify(resume) === JSON.stringify(r) ? null : resume }
+}

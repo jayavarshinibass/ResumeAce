@@ -13,7 +13,8 @@ import { extractText, ImportError } from './lib/extract'
 import { parseResumeText } from './lib/parseResume'
 import { loadState, safeName, saveFile, saveState } from './lib/files'
 import { buildPdf, plainText } from './lib/pdf'
-import { aiFixResume } from './lib/groq'
+import { aiChat, aiFixResume } from './lib/groq'
+import AiChat, { type ChatMessage } from './components/AiChat'
 import { emptyResume, SAMPLE_JD, sampleResume } from './lib/sample'
 import type { Resume } from './lib/types'
 
@@ -37,6 +38,8 @@ export default function App() {
   const resumeRef = useRef<HTMLInputElement>(null)
   const [undo, setUndo] = useState<{ resume: Resume; label: string } | null>(null)
   const [aiChanges, setAiChanges] = useState<string[]>([])
+  const [chat, setChat] = useState<ChatMessage[]>([])
+  const [chatBusy, setChatBusy] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const r = state.resume
 
@@ -189,6 +192,28 @@ export default function App() {
       setToast(`AI fix applied: ATS score ${report.score} → ${after}. Review the changes.`)
     })
 
+  /** Chat: the user asks for one change; apply it (undoable) and show the new score. */
+  async function sendChat(text: string) {
+    const history = chat.filter((m) => !m.error).map((m) => ({ role: m.role, text: m.text }))
+    setChat((c) => [...c, { role: 'user', text }])
+    setChatBusy(true)
+    try {
+      const before = r
+      const { reply, resume } = await aiChat(before, state.jd, report, history, text)
+      if (resume) {
+        setUndo({ resume: before, label: 'AI chat change' })
+        setState((s) => ({ ...s, resume }))
+        setChat((c) => [...c, { role: 'ai', text: reply, score: [report.score, scoreResume(resume, state.jd).score] }])
+      } else {
+        setChat((c) => [...c, { role: 'ai', text: reply }])
+      }
+    } catch (e) {
+      setChat((c) => [...c, { role: 'ai', text: e instanceof Error ? e.message : 'Something went wrong', error: true }])
+    } finally {
+      setChatBusy(false)
+    }
+  }
+
   const menuItems: [IconName, string, () => void][] = [
     ['upload', 'Import resume (PDF / Word)', () => resumeRef.current?.click()],
     ...(undo ? [['undo', `Undo ${undo.label}`, undoLast] as [IconName, string, () => void]] : []),
@@ -199,7 +224,8 @@ export default function App() {
   ]
 
   const panel = (t: Tab) => {
-    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast} />
+    if (t === 'ats') return <AtsPanel report={report} jd={state.jd} setJd={setJd} update={update} loadSampleJd={() => setJd(SAMPLE_JD)} onAiFix={aiFix} aiBusy={busy === 'Fixing with AI…'} aiChanges={aiChanges} canUndoAi={undo?.label === 'AI fix'} onUndoAi={undoLast}
+      chat={<AiChat messages={chat} busy={chatBusy} canUndo={undo?.label === 'AI chat change'} onSend={sendChat} onUndo={undoLast} onClear={() => setChat([])} />} />
     if (t === 'design') return <DesignPanel r={r} update={update} />
     if (t === 'templates') return <TemplatesPanel r={r} update={update} onCustomize={() => setTab('design')} />
     if (t === 'preview') return <Preview r={r} pages={pages} />

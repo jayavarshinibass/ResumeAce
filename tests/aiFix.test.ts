@@ -46,3 +46,18 @@ test('prompt has the resume, job description and ATS problems but no contact det
   assert.ok(!p.includes(r.basics.email))
   assert.ok(!p.includes(r.basics.phone))
 })
+
+test('chat: applies only the parts it sends, null when nothing changes', async () => {
+  const { applyChatAnswer } = await import('../src/lib/aiFix.ts')
+  const r = sampleResume()
+  const p = r.projects[0]
+  const a = applyChatAnswer(r, { reply: 'Shortened it.', update: { projects: [{ id: p.id, bullets: ['Built a thing that helped 200 users'] }] } }, uid)
+  assert.equal(a.reply, 'Shortened it.')
+  assert.equal(a.resume!.projects[0].bullets, 'Built a thing that helped 200 users')
+  assert.equal(a.resume!.summary, r.summary)
+  assert.deepEqual(a.resume!.skills, r.skills)
+  assert.deepEqual(a.resume!.experience, r.experience)
+  const q = applyChatAnswer(r, { reply: 'Fix your bullets first.', update: {} }, uid)
+  assert.equal(q.resume, null)
+  assert.equal(applyChatAnswer(r, 'garbage', uid).resume, null)
+})

@@ -7,7 +7,7 @@
  *  2. only if the build has no key: a key the user pasted (kept on this device)
  */
 import type { AtsReport } from './ats.ts'
-import { applyAiFix, promptPayload, SYSTEM_PROMPT, type AiFixAnswer } from './aiFix.ts'
+import { applyAiFix, applyChatAnswer, chatPayload, CHAT_SYSTEM_PROMPT, promptPayload, SYSTEM_PROMPT, type AiFixAnswer, type ChatTurn } from './aiFix.ts'
 import { uid } from './sample.ts'
 import type { Resume } from './types.ts'
 
@@ -37,7 +37,10 @@ export function hasSavedKey(): boolean {
   try { return !!localStorage.getItem(KEY_STORE) } catch { return false }
 }
 
-export async function aiFixResume(r: Resume, jd: string, report: AtsReport): Promise<{ resume: Resume; changes: string[] }> {
+type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
+
+/** One JSON-mode chat completion. Throws a friendly Error on any failure. */
+async function callGroq(messages: Msg[]): Promise<unknown> {
   const key = getGroqKey()
   if (!key) throw new Error('Add your Groq API key first.')
 
@@ -46,15 +49,7 @@ export async function aiFixResume(r: Resume, jd: string, report: AtsReport): Pro
     res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.3,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: promptPayload(r, jd, report) },
-        ],
-      }),
+      body: JSON.stringify({ model: MODEL, temperature: 0.3, response_format: { type: 'json_object' }, messages }),
     })
   } catch {
     throw new Error('Could not reach Groq. Check your internet connection.')
@@ -66,11 +61,27 @@ export async function aiFixResume(r: Resume, jd: string, report: AtsReport): Pro
 
   const data = await res.json()
   const content: string = data?.choices?.[0]?.message?.content ?? ''
-  let answer: AiFixAnswer
   try {
-    answer = JSON.parse(content)
+    return JSON.parse(content)
   } catch {
     throw new Error('The AI reply could not be read. Try again.')
   }
-  return applyAiFix(r, answer, uid)
+}
+
+/** Full fix: rewrite everything to fix the ATS problems. */
+export async function aiFixResume(r: Resume, jd: string, report: AtsReport): Promise<{ resume: Resume; changes: string[] }> {
+  const answer = await callGroq([
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: promptPayload(r, jd, report) },
+  ])
+  return applyAiFix(r, (answer ?? {}) as AiFixAnswer, uid)
+}
+
+/** Chat: make only the change the user asks for (or just answer a question). */
+export async function aiChat(r: Resume, jd: string, report: AtsReport, history: ChatTurn[], request: string): Promise<{ reply: string; resume: Resume | null }> {
+  const answer = await callGroq([
+    { role: 'system', content: CHAT_SYSTEM_PROMPT },
+    { role: 'user', content: chatPayload(r, jd, report, history, request) },
+  ])
+  return applyChatAnswer(r, answer, uid)
 }

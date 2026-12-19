@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { AtsReport } from '../lib/ats'
 import { getGroqKey, hasBuiltInKey, hasSavedKey, setGroqKey } from '../lib/groq'
 import { uid } from '../lib/sample'
@@ -40,6 +40,7 @@ export default function AtsPanel(props: {
   aiChanges: string[]
   canUndoAi: boolean
   onUndoAi: () => void
+  chat: ReactNode
 }) {
   const { report } = props
   const [hasKey, setHasKey] = useState(() => !!getGroqKey())
@@ -147,6 +148,8 @@ export default function AtsPanel(props: {
           </div>
         )}
       </div>
+
+      {hasKey && props.chat}
 
       {report.hasJd && (
         <div className="kw">
