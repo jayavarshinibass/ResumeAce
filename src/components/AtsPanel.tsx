@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { AtsReport } from '../lib/ats'
-import { getGroqKey, hasSavedKey, setGroqKey } from '../lib/groq'
+import { getGroqKey, hasBuiltInKey, hasSavedKey, setGroqKey } from '../lib/groq'
 import { uid } from '../lib/sample'
 import type { Resume } from '../lib/types'
 import { Icon } from './icons'
@@ -116,7 +116,7 @@ export default function AtsPanel(props: {
             {props.canUndoAi && !props.aiBusy && (
               <button className="btn" onClick={props.onUndoAi}><Icon name="undo" />Undo AI fix</button>
             )}
-            <button className="link" onClick={() => setEditKey(true)}>{hasSavedKey() ? 'Change API key' : 'Use my own API key'}</button>
+            {!hasBuiltInKey && <button className="link" onClick={() => setEditKey(true)}>Change API key</button>}
           </div>
         ) : (
           <form className="ai-key" onSubmit={(e) => { e.preventDefault(); saveKey() }}>

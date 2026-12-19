@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # built-in Groq key for "Fix with AI"; set it in repo Settings > Secrets > Actions
+          VITE_GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

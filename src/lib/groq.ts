@@ -2,8 +2,9 @@
  * Groq API client for "Fix with AI".
  *
  * The API key is never committed. It comes from, in order:
- *  1. a key the user pasted in the app (kept in this browser / device only)
- *  2. VITE_GROQ_API_KEY in a local, git-ignored .env.local file (for development)
+ *  1. VITE_GROQ_API_KEY at build time: .env.local (git-ignored) locally, or the
+ *     GROQ_API_KEY repo secret in the GitHub Pages workflow. Everyone uses it.
+ *  2. only if the build has no key: a key the user pasted (kept on this device)
  */
 import type { AtsReport } from './ats.ts'
 import { applyAiFix, promptPayload, SYSTEM_PROMPT, type AiFixAnswer } from './aiFix.ts'
@@ -13,12 +14,16 @@ import type { Resume } from './types.ts'
 const KEY_STORE = 'resumeace.groqKey'
 const MODEL = 'openai/gpt-oss-120b'
 
+const BUILT_IN_KEY = ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) ?? '').trim()
+
+/** True when the app was built with a shared key, so nobody has to paste one. */
+export const hasBuiltInKey = !!BUILT_IN_KEY
+
 export function getGroqKey(): string {
+  if (BUILT_IN_KEY) return BUILT_IN_KEY
   try {
-    const saved = localStorage.getItem(KEY_STORE)
-    if (saved) return saved
-  } catch { /* storage blocked */ }
-  return (import.meta.env.VITE_GROQ_API_KEY as string | undefined) ?? ''
+    return localStorage.getItem(KEY_STORE) ?? ''
+  } catch { return '' }
 }
 
 export function setGroqKey(key: string) {
